@@ -3,7 +3,7 @@
 // HOW: Local React state only (no router needed yet); every action calls
 //      jobsApi, then reloads the list so the screen matches the backend.
 import { FormEvent, useCallback, useEffect, useState } from 'react';
-import { Job, WorkMode, jobsApi } from './api';
+import { Job, WorkMode, jobsApi, authApi, AuthUser } from './api';
 
 const emptyForm = {
   title: '', company: '', location: '', workMode: 'HYBRID' as WorkMode,
@@ -20,6 +20,17 @@ export default function App() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(false);
+  // Login state: restored from localStorage so refresh keeps you logged in.
+  const [user, setUser] = useState<AuthUser | null>(() => { try { return JSON.parse(localStorage.getItem('user') || 'null'); } catch { return null; } });
+  const [authForm, setAuthForm] = useState({ name: '', email: 'demo@careerpilot.in', password: 'Demo@123' });
+  const [isRegister, setIsRegister] = useState(false);
+  async function onAuth(event: FormEvent) { event.preventDefault(); setError(''); setNotice('');
+    try { const u = isRegister ? await authApi.register(authForm.name, authForm.email, authForm.password)
+                               : await authApi.login(authForm.email, authForm.password);
+      localStorage.setItem('token', u.token); localStorage.setItem('user', JSON.stringify(u));
+      setUser(u); setNotice(`Welcome ${u.name}`); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Login failed'); } }
+  function logout() { localStorage.removeItem('token'); localStorage.removeItem('user'); setUser(null); setNotice('Logged out.'); }
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
@@ -31,7 +42,7 @@ export default function App() {
   useEffect(() => { void load(); }, [load]);
 
   async function onCreate(event: FormEvent) {
-    event.preventDefault(); setError(''); setNotice('');
+    event.preventDefault(); if (!user) { setError('Please login first'); return; } setError(''); setNotice('');
     try {
       await jobsApi.create({
         ...form,
@@ -41,7 +52,7 @@ export default function App() {
     } catch (e) { setError(e instanceof Error ? e.message : 'Create failed'); }
   }
 
-  async function onClose(id: number) {
+  async function onClose(id: number) { if (!user) { setError('Please login first'); return; }
     setError(''); setNotice('');
     try { await jobsApi.close(id); setNotice('Job closed.'); await load(); }
     catch (e) { setError(e instanceof Error ? e.message : 'Close failed'); }
@@ -56,6 +67,21 @@ export default function App() {
 
       {error && <p className="banner error">{error}</p>}
       {notice && <p className="banner ok">{notice}</p>}
+
+
+      <section className="card">
+        {user ? (<div className="row between"><p>👤 Logged in as <b>{user.name}</b> ({user.email})</p>
+          <button onClick={logout}>Logout</button></div>)
+        : (<><h2>{isRegister ? 'Register' : 'Login'}</h2>
+          <p className="muted">Demo login prefilled — just click Login. Or register your own account.</p>
+          <form onSubmit={onAuth} className="form">
+            {isRegister && <input required placeholder="Name" value={authForm.name} onChange={(e) => setAuthForm({ ...authForm, name: e.target.value })} />}
+            <input required type="email" placeholder="Email" value={authForm.email} onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })} />
+            <input required type="password" placeholder="Password" value={authForm.password} onChange={(e) => setAuthForm({ ...authForm, password: e.target.value })} />
+            <button type="submit">{isRegister ? 'Register' : 'Login'}</button>
+          </form>
+          <button onClick={() => setIsRegister(!isRegister)}>{isRegister ? 'Already have account? Login' : 'New user? Register'}</button></>)}
+      </section>
 
       <section className="card">
         <h2>Search jobs</h2>
