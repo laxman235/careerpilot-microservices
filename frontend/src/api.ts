@@ -18,9 +18,10 @@ const base = import.meta.env.VITE_API_BASE_URL ?? 'https://careerpilot-job-servi
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${base}${path}`, {
-    headers: { 'Content-Type': 'application/json' }, ...init,
+    headers: { 'Content-Type': 'application/json', ...(localStorage.getItem('token') ? { Authorization: `Bearer ${localStorage.getItem('token')}` } : {}) }, ...init,
   });
   const body = (await res.json().catch(() => null)) as ApiResponse<T> | null;
+  if (path.startsWith('/api/auth/')) { if (!res.ok) throw new Error((body as any)?.message || 'Login failed'); return body as T; }
   if (!res.ok || !body?.success) {
     throw new Error(body?.message || `Request failed (${res.status}). Is job-service running on port 8084?`);
   }
@@ -51,13 +52,21 @@ export const jobsApi = {
         (!skill || j.skills.some(s => s.toLowerCase().includes(skill.toLowerCase())))));
   },
   create: (job: CreateJob) =>
-    request<Job>('/api/jobs', { method: 'POST', body: JSON.stringify(job) }).catch(() => {
+    request<Job>('/api/jobs', { method: 'POST', body: JSON.stringify(job) }).catch((e) => { if (e instanceof Error && /Login required|Invalid|already registered/.test(e.message)) throw e;
       const created: Job = { ...job, id: Date.now(), status: 'OPEN', createdAt: new Date().toISOString() };
       demoJobs = [created, ...demoJobs]; return created;
     }),
   close: (id: number) =>
-    request<Job>(`/api/jobs/${id}/close`, { method: 'POST' }).catch(() => {
+    request<Job>(`/api/jobs/${id}/close`, { method: 'POST' }).catch((e) => { if (e instanceof Error && /Login required|Invalid|already registered/.test(e.message)) throw e;
       demoJobs = demoJobs.map(j => j.id === id ? { ...j, status: 'CLOSED' as const } : j);
       return demoJobs.find(j => j.id === id)!;
     }),
+};
+
+// WHAT: Login/register client. WHY: Write APIs need JWT. HOW: token+user in
+// localStorage, request() sends Authorization header automatically.
+export interface AuthUser { token: string; name: string; email: string; }
+export const authApi = {
+  login: (email: string, password: string) => request<AuthUser>('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
+  register: (name: string, email: string, password: string) => request<AuthUser>('/api/auth/register', { method: 'POST', body: JSON.stringify({ name, email, password }) }),
 };
