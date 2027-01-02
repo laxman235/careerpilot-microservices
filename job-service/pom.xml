@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  CareerPilot "job-service" module (first runnable service)
+
+  WHAT: REST service for job postings: create, search, view and close jobs.
+  WHY:  Job discovery is the core of CareerPilot; building it first proves
+        the whole stack (Spring Boot web, common ApiResponse/ApiException,
+        layered controller -> service -> repository) end to end.
+  HOW:  Inherits versions from the root parent POM. Depends on the common
+        module for the shared response envelope and error types, and on
+        spring-boot-starter-web for REST + embedded Tomcat. Storage is
+        in-memory for now; the repository interface lets us swap in
+        Spring Data JPA later without touching service/controller code.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.careerpilot</groupId>
+        <artifactId>careerpilot-microservices</artifactId>
+        <version>0.0.1-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+    <artifactId>job-service</artifactId>
+    <name>CareerPilot Job Service</name>
+    <description>Job postings, search and applications</description>
+    <dependencies>
+        <!-- Shared ApiResponse envelope + ApiException/ErrorCode. -->
+        <dependency>
+            <groupId>com.careerpilot</groupId>
+            <artifactId>careerpilot-common</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- Spring MVC REST endpoints + embedded Tomcat + Jackson JSON. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+    <build>
+        <plugins>
+            <!-- Repackages the jar as a runnable Spring Boot application. -->
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+</project>
