@@ -60,6 +60,8 @@
         job-service, recommendation-service, notification-service
     -->
     <modules>
+        <!-- common: shared library used by every service (first module). -->
+        <module>common</module>
     </modules>
 
     <dependencyManagement>
