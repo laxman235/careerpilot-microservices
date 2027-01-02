@@ -13,7 +13,8 @@ export interface CreateJob {
   minExperienceYears: number; skills: string[]; description: string;
 }
 interface ApiResponse<T> { success: boolean; message?: string; data: T; }
-const base = import.meta.env.VITE_API_BASE_URL ?? '';
+// Live backend on Render; override with VITE_API_BASE_URL for local dev (empty uses Vite proxy).
+const base = import.meta.env.VITE_API_BASE_URL ?? 'https://careerpilot-job-service.onrender.com';
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${base}${path}`, {
