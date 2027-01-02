@@ -1,0 +1,8 @@
+# WHAT: Runtime config for job-service.
+# WHY: Each microservice runs on its own port so gateway/discovery can
+#      route to it; config stays out of code so environments can override.
+spring:
+  application:
+    name: job-service
+server:
+  port: 8084
