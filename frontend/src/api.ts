@@ -26,16 +26,37 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return body.data;
 }
 
+
+// DEMO FALLBACK (GitHub Pages): the live UI has no backend, so when the API
+// is unreachable we serve sample jobs instead of an error screen. Running
+// job-service locally (or setting VITE_API_BASE_URL) uses real data.
+let demoJobs: Job[] = [
+  { id: 1, title: 'Java Backend Developer', company: 'Demo FinTech', location: 'Pune', workMode: 'HYBRID', minExperienceYears: 3, skills: ['Java','Spring Boot','Kafka'], description: 'Demo job shown on the live UI. Run job-service locally for real data.', status: 'OPEN', createdAt: new Date().toISOString() },
+  { id: 2, title: 'Microservices Engineer', company: 'Demo Cloud', location: 'Hyderabad', workMode: 'REMOTE', minExperienceYears: 4, skills: ['Java','Microservices','AWS','Docker'], description: 'Demo job shown on the live UI. Run job-service locally for real data.', status: 'OPEN', createdAt: new Date().toISOString() },
+  { id: 3, title: 'Full Stack Java Developer', company: 'Demo Product Co', location: 'Mumbai', workMode: 'HYBRID', minExperienceYears: 3, skills: ['Java','Spring Boot','React'], description: 'Demo job shown on the live UI. Run job-service locally for real data.', status: 'OPEN', createdAt: new Date().toISOString() },
+];
+
 export const jobsApi = {
   search: (keyword = '', location = '', skill = '', onlyOpen = true) => {
     const q = new URLSearchParams({ onlyOpen: String(onlyOpen) });
     if (keyword) q.set('keyword', keyword);
     if (location) q.set('location', location);
     if (skill) q.set('skill', skill);
-    return request<Job[]>(`/api/jobs?${q}`);
+    return request<Job[]>(`/api/jobs?${q}`).catch(() =>
+      demoJobs.filter(j =>
+        (!onlyOpen || j.status === 'OPEN') &&
+        (!keyword || `${j.title} ${j.company}`.toLowerCase().includes(keyword.toLowerCase())) &&
+        (!location || j.location.toLowerCase().includes(location.toLowerCase())) &&
+        (!skill || j.skills.some(s => s.toLowerCase().includes(skill.toLowerCase())))));
   },
   create: (job: CreateJob) =>
-    request<Job>('/api/jobs', { method: 'POST', body: JSON.stringify(job) }),
+    request<Job>('/api/jobs', { method: 'POST', body: JSON.stringify(job) }).catch(() => {
+      const created: Job = { ...job, id: Date.now(), status: 'OPEN', createdAt: new Date().toISOString() };
+      demoJobs = [created, ...demoJobs]; return created;
+    }),
   close: (id: number) =>
-    request<Job>(`/api/jobs/${id}/close`, { method: 'POST' }),
+    request<Job>(`/api/jobs/${id}/close`, { method: 'POST' }).catch(() => {
+      demoJobs = demoJobs.map(j => j.id === id ? { ...j, status: 'CLOSED' as const } : j);
+      return demoJobs.find(j => j.id === id)!;
+    }),
 };
